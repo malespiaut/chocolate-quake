@@ -118,6 +118,19 @@ void SCR_CenterPrint(char* str) {
     }
 }
 
+//
+// DOS x87 forms vid.height * 0.35 exactly before truncating. The double 0.35
+// is a hair below 0.35, so at 200 lines that is 69, where a double product
+// rounds up to exactly 70. fma() yields the exact product's sign of error.
+//
+static i32 SCR_CenterY(void) {
+    double y = vid.height * 0.35;
+    if (y == floor(y) && fma(vid.height, 0.35, -y) < 0) {
+        return (i32) y - 1;
+    }
+    return (i32) y;
+}
+
 void SCR_EraseCenterString(void) {
     i32 y;
 
@@ -127,7 +140,7 @@ void SCR_EraseCenterString(void) {
     }
 
     if (scr_center_lines <= 4)
-        y = vid.height * 0.35;
+        y = SCR_CenterY();
     else
         y = 48;
 
@@ -152,7 +165,7 @@ void SCR_DrawCenterString(void) {
     start = scr_centerstring;
 
     if (scr_center_lines <= 4)
-        y = vid.height * 0.35;
+        y = SCR_CenterY();
     else
         y = 48;
 
@@ -686,7 +699,7 @@ void SCR_DrawNotifyString(void) {
 
     start = scr_notifystring;
 
-    y = vid.height * 0.35;
+    y = SCR_CenterY();
 
     do {
         // scan the width of the line
