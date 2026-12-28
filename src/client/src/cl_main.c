@@ -42,6 +42,8 @@ cvar_t cl_color = {"_cl_color", "0", true};
 
 cvar_t cl_shownet = {"cl_shownet", "0"}; // can be 0, 1, or 2
 cvar_t cl_nolerp = {"cl_nolerp", "0"};
+// 1: allocate dynamic lights like DOS 1.08, which never reuses a light by key.
+cvar_t cl_dlight108 = {"cl_dlight108", "0", true};
 
 cvar_t lookspring = {"lookspring", "0", true};
 cvar_t lookstrafe = {"lookstrafe", "0", true};
@@ -314,8 +316,9 @@ dlight_t* CL_AllocDlight(i32 key) {
     i32 i;
     dlight_t* dl;
 
-    // first look for an exact key match
-    if (key) {
+    // first look for an exact key match; DOS 1.08 skips this, so an entity
+    // that flashes again within the light's lifetime gets a second light
+    if (key && !cl_dlight108.value) {
         dl = cl_dlights;
         for (i = 0; i < MAX_DLIGHTS; i++, dl++) {
             if (dl->key == key) {
@@ -664,6 +667,7 @@ void CL_Init(void) {
     Cvar_RegisterVariable(&cl_anglespeedkey);
     Cvar_RegisterVariable(&cl_shownet);
     Cvar_RegisterVariable(&cl_nolerp);
+    Cvar_RegisterVariable(&cl_dlight108);
     Cvar_RegisterVariable(&lookspring);
     Cvar_RegisterVariable(&lookstrafe);
     Cvar_RegisterVariable(&sensitivity);
