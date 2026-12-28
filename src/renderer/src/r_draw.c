@@ -22,6 +22,7 @@
 
 #include "r_local.h"
 #include "d_local.h" // FIXME: shouldn't need to include this
+#include "sys.h"
 #include <math.h>
 
 
@@ -83,6 +84,9 @@ void R_EmitEdge(mvertex_t* pv0, mvertex_t* pv1) {
     float scale, lzi0, u0, v0;
     i32 side;
 
+    // DOS projects both vertices and takes ceil(v) with the FPU rounding up
+    Sys_CeilFPPrecision();
+
     if (r_lastvertvalid) {
         u0 = r_u1;
         v0 = r_v1;
@@ -143,6 +147,9 @@ void R_EmitEdge(mvertex_t* pv0, mvertex_t* pv1) {
     if (r_v1 > r_refdef.fvrectbottom_adj)
         r_v1 = r_refdef.fvrectbottom_adj;
 
+    r_ceilv1 = (i32) ceil(r_v1);
+    Sys_LowFPPrecision();
+
     if (r_lzi1 > lzi0)
         lzi0 = r_lzi1;
 
@@ -154,9 +161,6 @@ void R_EmitEdge(mvertex_t* pv0, mvertex_t* pv1) {
         return;
 
     r_emitted = 1;
-
-    r_ceilv1 = (i32) ceil(r_v1);
-
 
     // create the edge
     if (ceilv0 == r_ceilv1) {

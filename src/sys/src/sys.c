@@ -273,6 +273,11 @@ void Sys_LowFPPrecision(void) {
     fesetround(FE_TOWARDZERO);
 }
 
+// DOS ceil_cw: R_EmitEdge projects edge vertices rounding up.
+void Sys_CeilFPPrecision(void) {
+    fesetround(FE_UPWARD);
+}
+
 //=============================================================================
 
 
