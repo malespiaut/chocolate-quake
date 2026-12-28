@@ -4,6 +4,12 @@ cmake_minimum_required(VERSION 3.21.0)
 project("Chocolate Quake" VERSION 2.1.0 LANGUAGES C)
 set(CMAKE_C_STANDARD 99)
 
+# Fused multiply-add would round a*b+c once and break the float results that
+# reproduce DOS Quake (x87) on targets with FMA, such as aarch64.
+if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+    add_compile_options(-ffp-contract=off)
+endif()
+
 option(FRAMEDUMP "Debug: -framedump <file> writes per-frame dumps during a timedemo" OFF)
 if(FRAMEDUMP)
     add_compile_definitions(FRAMEDUMP)

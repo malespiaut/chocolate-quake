@@ -88,13 +88,16 @@ Used by view and sv_user
 */
 vec3_t forward, right, up;
 
-float V_CalcRoll(vec3_t angles, vec3_t velocity) {
-    float sign;
-    float side;
+// x87 returned this unrounded in st0 and every caller consumed it from the
+// register, so it is evaluated and returned in double (rounded once by the caller).
+double V_CalcRoll(vec3_t angles, vec3_t velocity) {
+    double sign;
+    double side;
     float value;
 
     AngleVectors(angles, forward, right, up);
-    side = DotProduct(velocity, right);
+    side = (double) velocity[0] * right[0] + (double) velocity[1] * right[1] +
+           (double) velocity[2] * right[2];
     sign = side < 0 ? -1 : 1;
     side = fabs(side);
 
@@ -121,18 +124,20 @@ float V_CalcBob(void) {
     float bob;
     float cycle;
 
-    cycle = cl.time - (i32) (cl.time / cl_bobcycle.value) * cl_bobcycle.value;
-    cycle /= cl_bobcycle.value;
-    if (cycle < cl_bobup.value)
-        cycle = M_PI * cycle / cl_bobup.value;
+    // x87: quotient/difference stay unrounded in registers (only `cycle` is a
+    // float store), so evaluate in double
+    cycle = cl.time - (i32) (cl.time / cl_bobcycle.value) * (double) cl_bobcycle.value;
+    double c = (double) cycle / cl_bobcycle.value;
+    if (c < cl_bobup.value)
+        cycle = M_PI * c / cl_bobup.value;
     else
-        cycle = M_PI + M_PI * (cycle - cl_bobup.value) / (1.0 - cl_bobup.value);
+        cycle = M_PI + M_PI * (c - cl_bobup.value) / (1.0 - cl_bobup.value);
 
     // bob is proportional to velocity in the xy plane
     // (don't count Z, or jumping messes it up)
 
-    bob = sqrt(cl.velocity[0] * cl.velocity[0] +
-               cl.velocity[1] * cl.velocity[1]) *
+    bob = sqrt((double) cl.velocity[0] * cl.velocity[0] +
+               (double) cl.velocity[1] * cl.velocity[1]) *
           cl_bob.value;
     //Con_Printf ("speed: %5.1f\n", Length(cl.velocity));
     bob = bob * 0.3 + bob * 0.7 * sin(cycle);
@@ -300,7 +305,6 @@ void V_ParseDamage(void) {
     i32 i;
     vec3_t forward, right, up;
     entity_t* ent;
-    float side;
     float count;
 
     armor = MSG_ReadByte();
@@ -344,11 +348,12 @@ void V_ParseDamage(void) {
 
     AngleVectors(ent->angles, forward, right, up);
 
-    side = DotProduct(from, right);
-    v_dmg_roll = count * side * v_kickroll.value;
+    // x87: dot, scale and kick multiply stay in registers, one float store
+    v_dmg_roll = count * ((double) from[0] * right[0] + (double) from[1] * right[1] +
+                          (double) from[2] * right[2]) * v_kickroll.value;
 
-    side = DotProduct(from, forward);
-    v_dmg_pitch = count * side * v_kickpitch.value;
+    v_dmg_pitch = count * ((double) from[0] * forward[0] + (double) from[1] * forward[1] +
+                           (double) from[2] * forward[2]) * v_kickpitch.value;
 
     v_dmg_time = v_kicktime.value;
 }
@@ -632,17 +637,17 @@ Roll is induced by movement and damage
 ==============
 */
 void V_CalcViewRoll(void) {
-    float side;
-
-    side = V_CalcRoll(cl_entities[cl.viewentity].angles, cl.velocity);
-    r_refdef.viewangles[ROLL] += side;
+    // x87 keeps the running roll sum in a register: one float rounding at the end
+    double roll = V_CalcRoll(cl_entities[cl.viewentity].angles, cl.velocity) +
+                  r_refdef.viewangles[ROLL];
 
     if (v_dmg_time > 0) {
-        r_refdef.viewangles[ROLL] += v_dmg_time / v_kicktime.value * v_dmg_roll;
+        roll += (double) v_dmg_time / v_kicktime.value * v_dmg_roll;
         r_refdef.viewangles[PITCH] +=
-            v_dmg_time / v_kicktime.value * v_dmg_pitch;
+            (double) v_dmg_time / v_kicktime.value * v_dmg_pitch;
         v_dmg_time -= host_frametime;
     }
+    r_refdef.viewangles[ROLL] = roll;
 
     if (cl.stats[STAT_HEALTH] <= 0) {
         r_refdef.viewangles[ROLL] = 80; // dead view angle
@@ -711,14 +716,15 @@ void V_CalcRefdef(void) {
 
     // refresh position
     VectorCopy(ent->origin, r_refdef.vieworg);
-    r_refdef.vieworg[2] += cl.viewheight + bob;
+    // x87: z + viewheight + bob + 1/32 is rounded once, not per statement
+    double vz = (double) bob + cl.viewheight + ent->origin[2];
 
     // never let it sit exactly on a node line, because a water plane can
     // dissapear when viewed with the eye exactly on it.
     // the server protocol only specifies to 1/16 pixel, so add 1/32 in each axis
     r_refdef.vieworg[0] += 1.0 / 32;
     r_refdef.vieworg[1] += 1.0 / 32;
-    r_refdef.vieworg[2] += 1.0 / 32;
+    r_refdef.vieworg[2] = vz + 1.0 / 32;
 
     VectorCopy(cl.viewangles, r_refdef.viewangles);
     V_CalcViewRoll();
@@ -749,7 +755,7 @@ void V_CalcRefdef(void) {
     view->origin[2] += cl.viewheight;
 
     for (i = 0; i < 3; i++) {
-        view->origin[i] += forward[i] * bob * 0.4;
+        view->origin[i] += (double) forward[i] * bob * 0.4;
         //		view->origin[i] += right[i]*bob*0.4;
         //		view->origin[i] += up[i]*bob*0.8;
     }
@@ -787,13 +793,13 @@ void V_CalcRefdef(void) {
             //FIXME		I_Error ("steptime < 0");
             steptime = 0;
 
-        oldz += steptime * 80;
+        oldz += (double) steptime * 80;
         if (oldz > ent->origin[2])
             oldz = ent->origin[2];
         if (ent->origin[2] - oldz > 12)
             oldz = ent->origin[2] - 12;
-        r_refdef.vieworg[2] += oldz - ent->origin[2];
-        view->origin[2] += oldz - ent->origin[2];
+        r_refdef.vieworg[2] += (double) oldz - ent->origin[2];
+        view->origin[2] += (double) oldz - ent->origin[2];
     } else
         oldz = ent->origin[2];
 
