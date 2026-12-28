@@ -41,6 +41,9 @@ static i32 vid_surfcachesize;
 
 static qboolean palette_changed;
 static SDL_Color pal[256];
+#ifdef FRAMEDUMP
+byte vid_rawpalette[768];
+#endif
 
 
 /*
@@ -58,6 +61,9 @@ static void VID_UpdatePalette(void) {
 }
 
 void VID_SetPalette(const byte* palette) {
+#ifdef FRAMEDUMP
+    Q_memcpy(vid_rawpalette, palette, sizeof(vid_rawpalette));
+#endif
     // Translate the palette values to an SDL palette array and set the values.
     for (i32 i = 0; i < 256; i++) {
         byte r = palette[i * 3];

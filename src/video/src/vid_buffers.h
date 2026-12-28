@@ -31,4 +31,8 @@ void VID_FreeBuffers(void);
 
 void VID_UpdateBuffers(SDL_Renderer* renderer, vrect_t* rect);
 
+#ifdef FRAMEDUMP
+extern byte vid_rawpalette[768];
+#endif
+
 #endif

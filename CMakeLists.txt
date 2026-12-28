@@ -4,6 +4,11 @@ cmake_minimum_required(VERSION 3.21.0)
 project("Chocolate Quake" VERSION 2.1.0 LANGUAGES C)
 set(CMAKE_C_STANDARD 99)
 
+option(FRAMEDUMP "Debug: -framedump <file> writes per-frame dumps during a timedemo" OFF)
+if(FRAMEDUMP)
+    add_compile_definitions(FRAMEDUMP)
+endif()
+
 string(TIMESTAMP CURRENT_YEAR "%Y")
 set(PACKAGE_NAME ${PROJECT_NAME})
 set(PACKAGE_TARNAME "chocolate-quake")

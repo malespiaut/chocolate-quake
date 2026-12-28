@@ -25,6 +25,12 @@
 #include "vid_modes.h"
 #include "vid_window.h"
 #include <SDL.h>
+#ifdef FRAMEDUMP
+#include "client.h"
+#include "host.h"
+#include "render.h"
+#include <stdio.h>
+#endif
 
 
 //
@@ -56,7 +62,55 @@ void VID_Shutdown(void) {
     vid_initialized = false;
 }
 
+#ifdef FRAMEDUMP
+static void VID_WriteFrameDump(FILE* f, FILE* rng, u32 seq) {
+    u32 w = vid.width;
+    u32 h = vid.height;
+    double time = cl.time;
+    fwrite("QFRM", 1, 4, f);
+    fwrite(&seq, 4, 1, f);
+    fwrite(&host_framecount, 4, 1, f);
+    fwrite(&w, 4, 1, f);
+    fwrite(&h, 4, 1, f);
+    fwrite(&time, 8, 1, f);
+    fwrite(r_refdef.vieworg, 4, 3, f);
+    fwrite(r_refdef.viewangles, 4, 3, f);
+    fwrite(vid_rawpalette, 1, sizeof(vid_rawpalette), f);
+    fwrite(vid.buffer, 1, w * h, f); // stride == width in this port
+    fprintf(rng, "%u %016llx\n", seq, (unsigned long long) q_rand_next);
+}
+
+//
+// Debug-only: "-framedump <file>" writes one QFRM record per VID_Update
+// while a timedemo runs; CL_FinishTimeDemo then quits. Format: tools/parity/README.md.
+// shortcut: assumes a little-endian host, like the record format.
+//
+static void VID_FrameDump(void) {
+    static FILE* f;
+    static FILE* rng;
+    static u32 seq;
+    if (!f) {
+        i32 i = COM_CheckParm("-framedump");
+        if (!i || i >= com_argc - 1 || !cls.timedemo) {
+            return;
+        }
+        f = fopen(com_argv[i + 1], "wb");
+        rng = fopen(va("%s.rng", com_argv[i + 1]), "w");
+        if (!f || !rng) {
+            Sys_Error("Couldn't open %s", com_argv[i + 1]);
+        }
+        fprintf(rng, "timedemo_end %016llx\n", (unsigned long long) q_rand_next);
+    }
+    if (cls.timedemo) {
+        VID_WriteFrameDump(f, rng, seq++);
+    }
+}
+#endif
+
 void VID_Update(vrect_t* rects) {
+#ifdef FRAMEDUMP
+    VID_FrameDump();
+#endif
     VID_UpdateWindow(rects);
     VID_UpdateModes();
 }

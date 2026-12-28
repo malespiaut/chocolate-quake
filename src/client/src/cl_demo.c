@@ -309,6 +309,11 @@ void CL_FinishTimeDemo(void) {
         time = 1;
     Con_Printf("%i frames %5.1f seconds %5.1f fps\n", frames, time,
                frames / time);
+#ifdef FRAMEDUMP
+    if (COM_CheckParm("-framedump")) {
+        exit(0); // flushes the dump file; "quit" would open the quit menu
+    }
+#endif
 }
 
 /*
@@ -335,4 +340,13 @@ void CL_TimeDemo_f(void) {
     cls.timedemo = true;
     cls.td_startframe = host_framecount;
     cls.td_lastframe = -1; // get a new message this frame
+
+#ifdef FRAMEDUMP
+    // The rand() state here depends on how many frames the clock skipped
+    // before the demo; the oracle copies the DOS value in.
+    i32 r = COM_CheckParm("-framedump-rng");
+    if (r && r < com_argc - 1) {
+        q_rand_next = strtoull(com_argv[r + 1], NULL, 16);
+    }
+#endif
 }
