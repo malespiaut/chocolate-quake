@@ -21,3 +21,7 @@ matched case-insensitively). Exit status 0 means every frame of demo1-3 matches.
 The `-framedump` build writes one record per `VID_Update` during a timedemo:
 cl.time, vieworg, viewangles, the raw palette given to `VID_SetPalette`, and the
 320x200 buffer, plus a `.rng` file with the rand() state per record.
+
+`FINDINGS.md` lists every divergence found, its cause, its fix branch and the
+WinQuake 1.09 versus DOS differences. With all fix branches merged, the oracle
+passes.

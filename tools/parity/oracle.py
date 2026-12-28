@@ -108,7 +108,7 @@ def run_demo(exe, id1, demo, rng, out):
         cmd = [exe, "-basedir", base, "-nosound", "-nocdaudio", "-nojoy",
                "-framedump", out, "-framedump-rng", rng,
                "+vid_mode", "3", "+aspect_correction", "0", "+viewsize", "100",
-               "+gamma", "1", "+host_framerate", "0.05", "+timedemo", demo]
+               "+gamma", "1", "+cl_dlight108", "1", "+host_framerate", "0.05", "+timedemo", demo]
         log = open(out + ".log", "w")
         env = dict(os.environ, SDL_VIDEODRIVER=os.environ.get("SDL_VIDEODRIVER", "dummy"))
         # No input: a gamepad or terminal key would open the menu mid-demo.
