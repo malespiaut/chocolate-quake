@@ -193,7 +193,7 @@ static void VID_ApplyMode(i32 mode_num) {
     const vid_mode_t* mode = VID_GetMode(mode_num);
     vid.width = mode->width;
     vid.height = mode->height;
-    vid.aspect = ((float) vid.height / (float) vid.width) * (320.0f / 240.0f);
+    vid.aspect = ((float) vid.height / (float) vid.width) * (320.0 / 240.0);
     vid.recalc_refdef = true;
     vid.numpages = 1;
     vid.colormap = host_colormap;

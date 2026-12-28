@@ -437,17 +437,19 @@ void CL_RelinkEntities(void) {
     //
     for (i = 0; i < 3; i++)
         cl.velocity[i] = cl.mvelocity[1][i] +
-                         frac * (cl.mvelocity[0][i] - cl.mvelocity[1][i]);
+                         (double) frac *
+                             ((double) cl.mvelocity[0][i] - cl.mvelocity[1][i]);
 
     if (cls.demoplayback) {
         // interpolate the angles
         for (j = 0; j < 3; j++) {
-            d = cl.mviewangles[0][j] - cl.mviewangles[1][j];
-            if (d > 180)
-                d -= 360;
-            else if (d < -180)
-                d += 360;
-            cl.viewangles[j] = cl.mviewangles[1][j] + frac * d;
+            // x87 keeps d unrounded in a register: use double
+            double dd = (double) cl.mviewangles[0][j] - cl.mviewangles[1][j];
+            if (dd > 180)
+                dd -= 360;
+            else if (dd < -180)
+                dd += 360;
+            cl.viewangles[j] = cl.mviewangles[1][j] + (double) frac * dd;
         }
     }
 
@@ -483,14 +485,15 @@ void CL_RelinkEntities(void) {
 
             // interpolate the origin and angles
             for (j = 0; j < 3; j++) {
-                ent->origin[j] = ent->msg_origins[1][j] + f * delta[j];
+                // x87: product/sum stay in a register, rounded once on store
+                ent->origin[j] = ent->msg_origins[1][j] + (double) f * delta[j];
 
-                d = ent->msg_angles[0][j] - ent->msg_angles[1][j];
-                if (d > 180)
-                    d -= 360;
-                else if (d < -180)
-                    d += 360;
-                ent->angles[j] = ent->msg_angles[1][j] + f * d;
+                double dd = (double) ent->msg_angles[0][j] - ent->msg_angles[1][j];
+                if (dd > 180)
+                    dd -= 360;
+                else if (dd < -180)
+                    dd += 360;
+                ent->angles[j] = ent->msg_angles[1][j] + (double) f * dd;
             }
         }
 

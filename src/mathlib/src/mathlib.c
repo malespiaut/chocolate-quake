@@ -293,15 +293,17 @@ void AngleVectors(vec3_t angles, vec3_t forward, vec3_t right, vec3_t up) {
     sr = sin(angle);
     cr = cos(angle);
 
-    forward[0] = cp * cy;
-    forward[1] = cp * sy;
+    // x87 keeps each expression in an extended register and rounds once on
+    // the store: evaluate in double (sr..cy are float-rounded as on DOS)
+    forward[0] = (double) cp * cy;
+    forward[1] = (double) cp * sy;
     forward[2] = -sp;
-    right[0] = (-1 * sr * sp * cy + -1 * cr * -sy);
-    right[1] = (-1 * sr * sp * sy + -1 * cr * cy);
-    right[2] = -1 * sr * cp;
-    up[0] = (cr * sp * cy + -sr * -sy);
-    up[1] = (cr * sp * sy + -sr * cy);
-    up[2] = cr * cp;
+    right[0] = (-1 * (double) sr * sp * cy + -1 * (double) cr * -sy);
+    right[1] = (-1 * (double) sr * sp * sy + -1 * (double) cr * cy);
+    right[2] = -1 * (double) sr * cp;
+    up[0] = ((double) cr * sp * cy + -(double) sr * -sy);
+    up[1] = ((double) cr * sp * sy + -(double) sr * cy);
+    up[2] = (double) cr * cp;
 }
 
 i32 VectorCompare(vec3_t v1, vec3_t v2) {
@@ -364,13 +366,14 @@ vec_t Length(vec3_t v) {
 }
 
 float VectorNormalize(vec3_t v) {
-    float length, ilength;
+    float length;
+    double ilength; // x87 keeps 1/length unrounded in a register
 
-    length = v[0] * v[0] + v[1] * v[1] + v[2] * v[2];
-    length = sqrt(length); // FIXME
+    length = (double) v[0] * v[0] + (double) v[1] * v[1] + (double) v[2] * v[2];
+    length = sqrt((double) length); // FIXME
 
     if (length) {
-        ilength = 1 / length;
+        ilength = 1.0 / length;
         v[0] *= ilength;
         v[1] *= ilength;
         v[2] *= ilength;
