@@ -138,7 +138,7 @@ void D_SetupFrame(void) {
 
     for (i = 0; i < (NUM_MIPS - 1); i++)
         d_scalemip[i] = basemip[i] * d_mipscale.value;
-    d_drawspans = D_DrawSpans8;
+    d_drawspans = d_subdiv16.value ? D_DrawSpans16 : D_DrawSpans8;
 
     d_aflatcolor = 0;
 }

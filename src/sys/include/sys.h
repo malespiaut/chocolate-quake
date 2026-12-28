@@ -78,6 +78,7 @@ char* Sys_ConsoleInput(void);
 void Sys_SendKeyEvents();
 
 void Sys_LowFPPrecision(void);
+void Sys_CeilFPPrecision(void);
 
 void Sys_HighFPPrecision(void);
 

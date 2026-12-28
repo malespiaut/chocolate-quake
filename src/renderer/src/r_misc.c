@@ -276,6 +276,39 @@ void R_TransformFrustum(void) {
 }
 
 /*
+===================
+R_TransformFrustumX87
+
+R_SetupFrame runs with the x87 in 64-bit precision on DOS: each expression is
+summed in an extended register and rounded to float once, on the store. The
+other callers (bmodel rotation) run in 24-bit precision and use the float path.
+===================
+*/
+static void R_TransformFrustumX87(void) {
+    i32 i;
+    vec3_t v, v2;
+
+    for (i = 0; i < 4; i++) {
+        v[0] = screenedge[i].normal[2];
+        v[1] = -screenedge[i].normal[0];
+        v[2] = screenedge[i].normal[1];
+
+        v2[0] = (double) v[1] * vright[0] + (double) v[2] * vup[0] +
+                (double) v[0] * vpn[0];
+        v2[1] = (double) v[1] * vright[1] + (double) v[2] * vup[1] +
+                (double) v[0] * vpn[1];
+        v2[2] = (double) v[1] * vright[2] + (double) v[2] * vup[2] +
+                (double) v[0] * vpn[2];
+
+        VectorCopy(v2, view_clipplanes[i].normal);
+
+        view_clipplanes[i].dist = (double) modelorg[0] * v2[0] +
+                                  (double) modelorg[1] * v2[1] +
+                                  (double) modelorg[2] * v2[2];
+    }
+}
+
+/*
 ================
 TransformVector
 ================
@@ -451,7 +484,7 @@ void R_SetupFrame(void) {
     }
 
     // start off with just the four screen edge clip planes
-    R_TransformFrustum();
+    R_TransformFrustumX87();
 
     // save base values
     VectorCopy(vpn, base_vpn);

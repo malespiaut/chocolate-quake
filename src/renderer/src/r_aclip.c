@@ -84,11 +84,14 @@ void R_Alias_clip_z(finalvert_t* pfv0, finalvert_t* pfv1, finalvert_t* out) {
         out->flags |= ALIAS_BOTTOM_CLIP;
 }
 
+// The four screen-edge clippers interpolate from pfv0 only when
+// pfv0->v[1] < pfv1->v[1], the reverse of id's C: r_aclipa.s swaps the pair
+// otherwise, and DOS shipped the asm.
 void R_Alias_clip_left(finalvert_t* pfv0, finalvert_t* pfv1, finalvert_t* out) {
     float scale;
     i32 i;
 
-    if (pfv0->v[1] >= pfv1->v[1]) {
+    if (pfv0->v[1] < pfv1->v[1]) {
         scale = (float) (r_refdef.aliasvrect.x - pfv0->v[0]) /
                 (pfv1->v[0] - pfv0->v[0]);
         for (i = 0; i < 6; i++)
@@ -107,7 +110,7 @@ void R_Alias_clip_right(finalvert_t* pfv0, finalvert_t* pfv1,
     float scale;
     i32 i;
 
-    if (pfv0->v[1] >= pfv1->v[1]) {
+    if (pfv0->v[1] < pfv1->v[1]) {
         scale = (float) (r_refdef.aliasvrectright - pfv0->v[0]) /
                 (pfv1->v[0] - pfv0->v[0]);
         for (i = 0; i < 6; i++)
@@ -125,7 +128,7 @@ void R_Alias_clip_top(finalvert_t* pfv0, finalvert_t* pfv1, finalvert_t* out) {
     float scale;
     i32 i;
 
-    if (pfv0->v[1] >= pfv1->v[1]) {
+    if (pfv0->v[1] < pfv1->v[1]) {
         scale = (float) (r_refdef.aliasvrect.y - pfv0->v[1]) /
                 (pfv1->v[1] - pfv0->v[1]);
         for (i = 0; i < 6; i++)
@@ -144,7 +147,7 @@ void R_Alias_clip_bottom(finalvert_t* pfv0, finalvert_t* pfv1,
     float scale;
     i32 i;
 
-    if (pfv0->v[1] >= pfv1->v[1]) {
+    if (pfv0->v[1] < pfv1->v[1]) {
         scale = (float) (r_refdef.aliasvrectbottom - pfv0->v[1]) /
                 (pfv1->v[1] - pfv0->v[1]);
 

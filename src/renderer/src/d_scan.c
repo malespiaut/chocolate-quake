@@ -233,6 +233,104 @@ void Turbulent8(espan_t* pspan) {
 
 /*
 =============
+D_DrawSpans16
+
+Bit-exact C port of the DOS asm d_draw16.s (16-pixel subdivision): steps carry
+32-bit texture fractions (tstep = d << 12), the last segment uses reciprocal
+multiplies, low clamp is 4096, s/z and t/z are summed as (du*a + dv*b) + origin.
+=============
+*/
+static const i32 recip16[14] = {0x40000000, 0x2aaaaaaa, 0x20000000, 0x19999999, 0x15555555,
+                                0x12492492, 0x10000000, 0xe38e38e,  0xccccccc,  0xba2e8ba,
+                                0xaaaaaaa,  0x9d89d89,  0x9249249,  0x8888888};
+
+void D_DrawSpans16(espan_t* pspan) {
+    i32 count, spancount, advb, adve;
+    byte *pbase, *pdest, *psrc;
+    fixed16_t s, t, snext, tnext, ds, dt;
+    u32 sfrac, tfrac, sstep32, tstep32;
+    float sdivz, tdivz, zi, z, du, dv, scm1, a, b;
+    float sdivz16stepu, tdivz16stepu, zi16stepu;
+
+    pbase = (byte*) cacheblock;
+    sdivz16stepu = d_sdivzstepu * 16;
+    tdivz16stepu = d_tdivzstepu * 16;
+    zi16stepu = d_zistepu * 16;
+
+    do {
+        pdest = (byte*) d_viewbuffer + (screenwidth * pspan->v) + pspan->u;
+        count = pspan->count;
+        du = (float) pspan->u;
+        dv = (float) pspan->v;
+
+        a = du * d_sdivzstepu; b = dv * d_sdivzstepv; a += b; sdivz = a + d_sdivzorigin;
+        a = dv * d_tdivzstepv; b = du * d_tdivzstepu; a += b; tdivz = a + d_tdivzorigin;
+        a = dv * d_zistepv; b = du * d_zistepu; a += b; zi = a + d_ziorigin;
+        z = (float) 0x10000 / zi;
+
+        s = (i32) (sdivz * z) + sadjust;
+        if (s > bbextents) s = bbextents; else if (s < 0) s = 0;
+        t = (i32) (tdivz * z) + tadjust;
+        if (t > bbextentt) t = bbextentt; else if (t < 0) t = 0;
+
+        sfrac = (u32) s << 16;
+        tfrac = (u32) t << 16;
+        psrc = pbase + (s >> 16) + (t >> 16) * cachewidth;
+
+        do {
+            spancount = count >= 16 ? 16 : count;
+            count -= spancount;
+            snext = tnext = 0;
+            sstep32 = tstep32 = 0;
+            advb = 0;
+
+            if (count) {
+                sdivz += sdivz16stepu; tdivz += tdivz16stepu; zi += zi16stepu;
+                z = (float) 0x10000 / zi;
+                snext = (i32) (sdivz * z) + sadjust;
+                if (snext < 4096) snext = 4096; else if (snext > bbextents) snext = bbextents;
+                tnext = (i32) (tdivz * z) + tadjust;
+                if (tnext < 4096) tnext = 4096; else if (tnext > bbextentt) tnext = bbextentt;
+                ds = snext - s; dt = tnext - t;
+                sstep32 = (u32) ds << 12;
+                tstep32 = (u32) dt << 12;
+                advb = (dt >> 20) * cachewidth + (ds >> 20);
+            } else if (spancount > 1) {
+                scm1 = (float) (spancount - 1);
+                sdivz += d_sdivzstepu * scm1;
+                tdivz += d_tdivzstepu * scm1;
+                zi += d_zistepu * scm1;
+                z = (float) 0x10000 / zi;
+                snext = (i32) (sdivz * z) + sadjust;
+                if (snext < 4096) snext = 4096; else if (snext > bbextents) snext = bbextents;
+                tnext = (i32) (tdivz * z) + tadjust;
+                if (tnext < 4096) tnext = 4096; else if (tnext > bbextentt) tnext = bbextentt;
+                ds = snext - s; dt = tnext - t;
+                if (spancount > 2) {
+                    ds = (i32) (((i64) (i32) ((u32) ds << 1) * recip16[spancount - 3]) >> 32);
+                    dt = (i32) (((i64) (i32) ((u32) dt << 1) * recip16[spancount - 3]) >> 32);
+                }
+                sstep32 = (u32) ds << 16;
+                tstep32 = (u32) dt << 16;
+                advb = (dt >> 16) * cachewidth + (ds >> 16);
+            }
+            adve = advb + cachewidth;
+
+            while (spancount-- > 0) {
+                *pdest++ = *psrc;
+                tfrac += tstep32;
+                psrc += (tfrac < tstep32) ? adve : advb;
+                sfrac += sstep32;
+                psrc += (sfrac < sstep32);
+            }
+            s = snext;
+            t = tnext;
+        } while (count > 0);
+    } while ((pspan = pspan->pnext) != NULL);
+}
+
+/*
+=============
 D_DrawSpans8
 =============
 */
@@ -365,12 +463,12 @@ void D_DrawZSpans(espan_t* pspan) {
     i32 izi;
     i16* pdest;
     u32 ltemp;
-    double zi;
+    float zi;
     float du, dv;
 
     // FIXME: check for clamping/range problems
     // we count on FP exceptions being turned off to avoid range problems
-    izistep = (i32) (d_zistepu * 0x8000 * 0x10000);
+    izistep = (i32) (d_zistepu * 2147483648.0f);
 
     do {
         pdest = d_pzbuffer + (d_zwidth * pspan->v) + pspan->u;
@@ -381,9 +479,18 @@ void D_DrawZSpans(espan_t* pspan) {
         du = (float) pspan->u;
         dv = (float) pspan->v;
 
-        zi = d_ziorigin + dv * d_zistepv + du * d_zistepu;
-        // we count on FP exceptions being turned off to avoid range problems
-        izi = (i32) (zi * 0x8000 * 0x10000);
+        // DOS asm (d_draw.s) sums (u*stepu + origin) + v*stepv in single
+        // precision and flattens spans nearer than 2 units (1/z > 0.5) to
+        // 0x4000, which the C version lacks (it overflows instead). The asm
+        // keeps the step in a register it zeroes there, so the surface's
+        // remaining spans are flat too.
+        zi = (du * d_zistepu + d_ziorigin) + dv * d_zistepv;
+        if (zi > 0.5f) {
+            izi = 0x40000000;
+            izistep = 0;
+        } else {
+            izi = (i32) (zi * 2147483648.0f);
+        }
 
         if ((intptr_t) pdest & 0x02) {
             *pdest++ = (i16) (izi >> 16);

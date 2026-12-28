@@ -33,6 +33,7 @@
 #include <SDL_timer.h>
 #include <assert.h>
 #include <errno.h>
+#include <fenv.h>
 #include <stdarg.h>
 #include <string.h>
 
@@ -259,10 +260,22 @@ void Sys_SendKeyEvents() {
 //==============================================================================
 
 
+//
+// DOS Quake loads an x87 control word with chop rounding (and 24-bit
+// precision) for R_RenderView. The rounding direction is portable; the
+// precision is not, so only that half is reproduced.
+//
 void Sys_HighFPPrecision(void) {
+    fesetround(FE_TONEAREST);
 }
 
 void Sys_LowFPPrecision(void) {
+    fesetround(FE_TOWARDZERO);
+}
+
+// DOS ceil_cw: R_EmitEdge projects edge vertices rounding up.
+void Sys_CeilFPPrecision(void) {
+    fesetround(FE_UPWARD);
 }
 
 //=============================================================================
