@@ -588,7 +588,7 @@ void _Host_Frame(float time) {
     }
 
     // keep the random time dependent
-    rand();
+    Q_rand();
 
     // decide the simulation time
     if (!Host_FilterTime(time)) {

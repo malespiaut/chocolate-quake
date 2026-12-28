@@ -499,7 +499,7 @@ void S_StartSound(i32 entnum, i32 entchannel, sfx_t* sfx, vec3_t origin,
             if (skip > sc->length)
                 skip = sc->length;
             if (skip > 0)
-                skip = rand() % skip;
+                skip = Q_rand() % skip;
             target_chan->pos += skip;
             target_chan->end -= skip;
             break;

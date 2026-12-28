@@ -138,10 +138,10 @@ void CL_ParseTEnt(void) {
             pos[1] = MSG_ReadCoord();
             pos[2] = MSG_ReadCoord();
             R_RunParticleEffect(pos, vec3_origin, 0, 10);
-            if (rand() % 5)
+            if (Q_rand() % 5)
                 S_StartSound(-1, 0, cl_sfx_tink1, pos, 1, 1);
             else {
-                rnd = rand() & 3;
+                rnd = Q_rand() & 3;
                 if (rnd == 1)
                     S_StartSound(-1, 0, cl_sfx_ric1, pos, 1, 1);
                 else if (rnd == 2)
@@ -156,10 +156,10 @@ void CL_ParseTEnt(void) {
             pos[2] = MSG_ReadCoord();
             R_RunParticleEffect(pos, vec3_origin, 0, 20);
 
-            if (rand() % 5)
+            if (Q_rand() % 5)
                 S_StartSound(-1, 0, cl_sfx_tink1, pos, 1, 1);
             else {
-                rnd = rand() & 3;
+                rnd = Q_rand() & 3;
                 if (rnd == 1)
                     S_StartSound(-1, 0, cl_sfx_ric1, pos, 1, 1);
                 else if (rnd == 2)
@@ -331,7 +331,7 @@ void CL_UpdateTEnts(void) {
             ent->model = b->model;
             ent->angles[0] = pitch;
             ent->angles[1] = yaw;
-            ent->angles[2] = rand() % 360;
+            ent->angles[2] = Q_rand() % 360;
 
             for (j = 0; j < 3; j++)
                 org[j] += dist[j] * 30;

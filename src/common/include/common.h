@@ -304,6 +304,9 @@ long Q_strtol(const char* str, char** str_end, int base);
 i32 Q_atoi(const char* str);
 float Q_atof(const char* str);
 
+extern u64 q_rand_next;
+i32 Q_rand(void);
+
 /*
 ================================================================================
 
