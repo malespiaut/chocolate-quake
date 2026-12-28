@@ -411,7 +411,7 @@ void R_LeadingEdge(edge_t* edge) {
     espan_t* span;
     surf_t *surf, *surf2;
     i32 iu;
-    double fu, newzi, testzi, newzitop, newzibottom;
+    float fu, newzi, testzi, newzitop, newzibottom;
 
     if (edge->surfs[1]) {
         // it's adding a new surface in, so find the correct place
@@ -433,19 +433,19 @@ void R_LeadingEdge(edge_t* edge) {
             // active is in front, so keep going unless it's a bmodel
             if (surf->insubmodel && (surf->key == surf2->key)) {
                 // must be two bmodels in the same leaf; sort on 1/z
-                fu = (float) (edge->u - 0xFFFFF) * (1.0 / 0x100000);
-                newzi = surf->d_ziorigin + fv * surf->d_zistepv +
-                        fu * surf->d_zistepu;
-                newzibottom = newzi * 0.99;
+                fu = (float) (edge->u - 0xFFFFF) * (1.0f / 0x100000);
+                newzi = (fu * surf->d_zistepu + surf->d_ziorigin) +
+                        fv * surf->d_zistepv;
+                newzibottom = newzi * 0.999f;
 
-                testzi = surf2->d_ziorigin + fv * surf2->d_zistepv +
-                         fu * surf2->d_zistepu;
+                testzi = (fu * surf2->d_zistepu + surf2->d_ziorigin) +
+                         fv * surf2->d_zistepv;
 
                 if (newzibottom >= testzi) {
                     goto newtop;
                 }
 
-                newzitop = newzi * 1.01;
+                newzitop = newzi * 1.001f;
                 if (newzitop >= testzi) {
                     if (surf->d_zistepu >= surf2->d_zistepu) {
                         goto newtop;
@@ -466,19 +466,19 @@ void R_LeadingEdge(edge_t* edge) {
                     goto continue_search;
 
                 // must be two bmodels in the same leaf; sort on 1/z
-                fu = (float) (edge->u - 0xFFFFF) * (1.0 / 0x100000);
-                newzi = surf->d_ziorigin + fv * surf->d_zistepv +
-                        fu * surf->d_zistepu;
-                newzibottom = newzi * 0.99;
+                fu = (float) (edge->u - 0xFFFFF) * (1.0f / 0x100000);
+                newzi = (fu * surf->d_zistepu + surf->d_ziorigin) +
+                        fv * surf->d_zistepv;
+                newzibottom = newzi * 0.999f;
 
-                testzi = surf2->d_ziorigin + fv * surf2->d_zistepv +
-                         fu * surf2->d_zistepu;
+                testzi = (fu * surf2->d_zistepu + surf2->d_ziorigin) +
+                         fv * surf2->d_zistepv;
 
                 if (newzibottom >= testzi) {
                     goto gotposition;
                 }
 
-                newzitop = newzi * 1.01;
+                newzitop = newzi * 1.001f;
                 if (newzitop >= testzi) {
                     if (surf->d_zistepu >= surf2->d_zistepu) {
                         goto gotposition;
