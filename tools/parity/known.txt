@@ -1,0 +1,5 @@
+# Frames where a difference from DOS 1.08 is deliberate; reported, not failed.
+# <demo> <first_fc>-<last_fc> <reason>
+demo1 1-12 console retracting: version banner "(WinQuake) 1.09" and platform startup lines (heap, video, net, joystick, build date)
+demo2 1-12 console retracting: version banner "(WinQuake) 1.09" and platform startup lines (heap, video, net, joystick, build date)
+demo3 1-12 console retracting: version banner "(WinQuake) 1.09" and platform startup lines (heap, video, net, joystick, build date)
