@@ -463,12 +463,12 @@ void D_DrawZSpans(espan_t* pspan) {
     i32 izi;
     i16* pdest;
     u32 ltemp;
-    double zi;
+    float zi;
     float du, dv;
 
     // FIXME: check for clamping/range problems
     // we count on FP exceptions being turned off to avoid range problems
-    izistep = (i32) (d_zistepu * 0x8000 * 0x10000);
+    izistep = (i32) (d_zistepu * 2147483648.0f);
 
     do {
         pdest = d_pzbuffer + (d_zwidth * pspan->v) + pspan->u;
@@ -479,9 +479,18 @@ void D_DrawZSpans(espan_t* pspan) {
         du = (float) pspan->u;
         dv = (float) pspan->v;
 
-        zi = d_ziorigin + dv * d_zistepv + du * d_zistepu;
-        // we count on FP exceptions being turned off to avoid range problems
-        izi = (i32) (zi * 0x8000 * 0x10000);
+        // DOS asm (d_draw.s) sums (u*stepu + origin) + v*stepv in single
+        // precision and flattens spans nearer than 2 units (1/z > 0.5) to
+        // 0x4000, which the C version lacks (it overflows instead). The asm
+        // keeps the step in a register it zeroes there, so the surface's
+        // remaining spans are flat too.
+        zi = (du * d_zistepu + d_ziorigin) + dv * d_zistepv;
+        if (zi > 0.5f) {
+            izi = 0x40000000;
+            izistep = 0;
+        } else {
+            izi = (i32) (zi * 2147483648.0f);
+        }
 
         if ((intptr_t) pdest & 0x02) {
             *pdest++ = (i16) (izi >> 16);
