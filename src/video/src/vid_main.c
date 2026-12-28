@@ -63,7 +63,7 @@ void VID_Shutdown(void) {
 }
 
 #ifdef FRAMEDUMP
-static void VID_WriteFrameDump(FILE* f, u32 seq) {
+static void VID_WriteFrameDump(FILE* f, FILE* rng, u32 seq) {
     u32 w = vid.width;
     u32 h = vid.height;
     double time = cl.time;
@@ -77,6 +77,7 @@ static void VID_WriteFrameDump(FILE* f, u32 seq) {
     fwrite(r_refdef.viewangles, 4, 3, f);
     fwrite(vid_rawpalette, 1, sizeof(vid_rawpalette), f);
     fwrite(vid.buffer, 1, w * h, f); // stride == width in this port
+    fprintf(rng, "%u %016llx\n", seq, (unsigned long long) q_rand_next);
 }
 
 //
@@ -86,6 +87,7 @@ static void VID_WriteFrameDump(FILE* f, u32 seq) {
 //
 static void VID_FrameDump(void) {
     static FILE* f;
+    static FILE* rng;
     static u32 seq;
     if (!f) {
         i32 i = COM_CheckParm("-framedump");
@@ -93,12 +95,14 @@ static void VID_FrameDump(void) {
             return;
         }
         f = fopen(com_argv[i + 1], "wb");
-        if (!f) {
+        rng = fopen(va("%s.rng", com_argv[i + 1]), "w");
+        if (!f || !rng) {
             Sys_Error("Couldn't open %s", com_argv[i + 1]);
         }
+        fprintf(rng, "timedemo_end %016llx\n", (unsigned long long) q_rand_next);
     }
     if (cls.timedemo) {
-        VID_WriteFrameDump(f, seq++);
+        VID_WriteFrameDump(f, rng, seq++);
     }
 }
 #endif
