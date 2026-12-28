@@ -182,7 +182,8 @@ void D_DrawSubdiv(void) {
     ptri = r_affinetridesc.ptriangles;
     lnumtriangles = r_affinetridesc.numtriangles;
 
-    for (i = 0; i < lnumtriangles; i++) {
+    // DOS asm (d_polysa.s) draws triangles last to first; overlap order matters on z ties
+    for (i = lnumtriangles - 1; i >= 0; i--) {
         index0 = pfv + ptri[i].vertindex[0];
         index1 = pfv + ptri[i].vertindex[1];
         index2 = pfv + ptri[i].vertindex[2];
@@ -236,7 +237,8 @@ void D_DrawNonSubdiv(void) {
     ptri = r_affinetridesc.ptriangles;
     lnumtriangles = r_affinetridesc.numtriangles;
 
-    for (i = 0; i < lnumtriangles; i++, ptri++) {
+    ptri += lnumtriangles - 1;
+    for (i = 0; i < lnumtriangles; i++, ptri--) {
         index0 = pfv + ptri->vertindex[0];
         index1 = pfv + ptri->vertindex[1];
         index2 = pfv + ptri->vertindex[2];
@@ -579,26 +581,36 @@ void D_PolysetDrawSpans8(spanpackage_t* pspanpackage) {
             llight = pspanpackage->light;
             lzi = pspanpackage->zi;
 
-            do {
-                if ((lzi >> 16) >= *lpz) {
-                    *lpdest = ((byte*) acolormap)[*lptex + (llight & 0xFF00)];
-                    // gel mapping					*lpdest = gelmap[*lpdest];
-                    *lpz = lzi >> 16;
-                }
-                lpdest++;
-                lzi += r_zistepx;
-                lpz++;
-                llight += r_lstepx;
-                lptex += a_ststepxwhole;
-                lsfrac += a_sstepxfrac;
-                lptex += lsfrac >> 16;
-                lsfrac &= 0xFFFF;
-                ltfrac += a_tstepxfrac;
-                if (ltfrac & 0x10000) {
-                    lptex += r_affinetridesc.skinwidth;
-                    ltfrac &= 0xFFFF;
-                }
-            } while (--lcount);
+            {
+                // d_polysa.s keeps light|tfrac in one register and the rotated 1/z in another;
+                // carries leak from the low word into the high word. Emulate it exactly.
+                u32 edx = ((u32) (ltfrac & 0xFFFF) << 16) | ((u32) llight & 0xFFFF);
+                u32 tst = ((u32) (a_tstepxfrac & 0xFFFF) << 16) | ((u32) r_lstepx & 0xFFFF);
+                u32 ebp = ((u32) lzi >> 16) | ((u32) lzi << 16);
+                u32 lzs = ((u32) r_zistepx >> 16) | ((u32) r_zistepx << 16);
+                u32 ebx = (u32) (lsfrac & 0xFFFF) << 16;
+                u32 sst = (u32) (a_sstepxfrac & 0xFFFF) << 16;
+                i32 advb = a_ststepxwhole, adve = a_ststepxwhole + r_affinetridesc.skinwidth;
+                u32 t, ct, cz, cs;
+                do {
+                    if ((i16) (ebp & 0xFFFF) >= *lpz) {
+                        *lpdest = ((byte*) acolormap)[*lptex + (((edx >> 8) & 0xFF) << 8)];
+                        *lpz = (i16) (ebp & 0xFFFF);
+                    }
+                    lpdest++;
+                    lpz++;
+                    t = edx + tst;
+                    ct = t < edx;
+                    edx = t;
+                    t = ebp + lzs;
+                    cz = t < ebp;
+                    ebp = t + cz;
+                    t = ebx + sst;
+                    cs = t < ebx;
+                    ebx = t;
+                    lptex += (ct ? adve : advb) + (i32) cs;
+                } while (--lcount);
+            }
         }
 
         pspanpackage++;
