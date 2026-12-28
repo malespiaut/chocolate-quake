@@ -309,6 +309,11 @@ void CL_FinishTimeDemo(void) {
         time = 1;
     Con_Printf("%i frames %5.1f seconds %5.1f fps\n", frames, time,
                frames / time);
+#ifdef FRAMEDUMP
+    if (COM_CheckParm("-framedump")) {
+        exit(0); // flushes the dump file; "quit" would open the quit menu
+    }
+#endif
 }
 
 /*
