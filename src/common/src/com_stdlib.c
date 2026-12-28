@@ -154,3 +154,15 @@ float Q_atof(const char* str) {
 
     return (float) (val * sign);
 }
+
+//
+// Q_rand() of the DJGPP libc linked into DOS Quake 1.08 (never seeded there),
+// so every platform gets the same particle, light and gib sequence.
+//
+u64 q_rand_next = 0;
+
+i32 Q_rand(void) {
+    q_rand_next = q_rand_next * 1103515245 + 12345;
+    q_rand_next = (q_rand_next << 15) ^ (q_rand_next >> 27);
+    return (i32) (q_rand_next >> 4) & 0x7fffffff;
+}
